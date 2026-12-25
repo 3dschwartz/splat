@@ -1,203 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3DGS Walk & Fly Viewer</title>
-    <style>
-        body { margin: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #111; color: #fff; }
-        #ui {
-            position: absolute; top: 15px; left: 15px; z-index: 100;
-            background: rgba(0, 0, 0, 0.75); padding: 15px; border-radius: 8px;
-            backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.1);
-        }
-        #ui h3 { margin: 0 0 10px 0; font-size: 16px; color: #4da6ff; }
-        #ui label { display: flex; align-items: center; margin: 8px 0; cursor: pointer; font-size: 14px; }
-        #ui input { margin-right: 10px; }
-        #info {
-            position: absolute; bottom: 15px; left: 15px; z-index: 100;
-            background: rgba(0, 0, 0, 0.75); padding: 10px 15px; border-radius: 8px; font-size: 13px; color: #ccc;
-        }
-        canvas { display: block; outline: none; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3DGS Viewer</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"playcanvas":"https://cdn.jsdelivr.net/npm/playcanvas@2.24.4/build/playcanvas.min.mjs"}}</script>
 </head>
 <body>
-    <div id="ui">
-        <h3>Steuerung & Anzeige</h3>
-        <label><input type="checkbox" id="toggleSplat" checked> Splat-Objekt (.sog/.ply)</label>
-        <label><input type="checkbox" id="toggleMesh" checked> Kollisions-Mesh (STL)</label>
-        <label><input type="checkbox" id="toggleWalkFly"> Fly-Modus (sonst Walk)</label>
-        <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.2); margin: 12px 0;">
-        <div style="font-size: 12px; color: #aaa; line-height: 1.4;">
-            <b>WASD</b>: Bewegen<br>
-            <b>Maus</b>: Umsehen (Klick zum Aktivieren)<br>
-            <b>Leertaste / Shift</b>: Hoch / Runter (nur im Fly-Modus)<br>
-            <b>Tab</b>: Walk / Fly umschalten
-        </div>
-    </div>
-    <div id="info">Initialisiere Viewer...</div>
-
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
-            "@mkkellogg/gaussian-splats-3d": "https://unpkg.com/@mkkellogg/gaussian-splats-3d@0.4.5/build/gaussian-splats-3d.module.js"
-        }
-    }
-    </script>
-
-    <script type="module">
-        import * as THREE from 'three';
-        import { STLLoader } from 'three/addons/loaders/STLLoader.js';
-        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-        import * as GaussianSplats3D from '@mkkellogg/gaussian-splats-3d';
-
-        // 1. Viewer initialisieren (übernimmt Szene, Kamera, Renderer und WebGPU/WebGL-Handling)
-        const viewer = new GaussianSplats3D.Viewer({
-            cameraUp: [0, 1, 0],
-            initialCameraPosition: [0, 2, 5],
-            initialCameraLookAt: [0, 2, 0],
-            sharedMemoryForWorkers: false // Erhöht die Kompatibilität mit GitHub Pages
-        });
-        viewer.start();
-
-        const scene = viewer.scene;
-        const camera = viewer.camera;
-        const infoEl = document.getElementById('info');
-
-        // Beleuchtung für das STL-Mesh
-        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        dirLight.position.set(5, 10, 7);
-        scene.add(dirLight);
-
-        // 2. Steuerung
-        const controls = new PointerLockControls(camera, document.body);
-        document.addEventListener('click', () => {
-            if (!controls.isLocked && !document.getElementById('ui').contains(document.activeElement)) {
-                controls.lock();
-            }
-        });
-
-        const moveState = { forward: false, backward: false, left: false, right: false, up: false, down: false };
-        const velocity = new THREE.Vector3();
-        const direction = new THREE.Vector3();
-        const speed = 5.0;
-        let isFlyMode = false;
-        const eyeHeight = 1.6;
-
-        const onKeyDown = (e) => {
-            switch (e.code) {
-                case 'KeyW': moveState.forward = true; break;
-                case 'KeyS': moveState.backward = true; break;
-                case 'KeyA': moveState.left = true; break;
-                case 'KeyD': moveState.right = true; break;
-                case 'Space': if (isFlyMode) moveState.up = true; break;
-                case 'ShiftLeft': if (isFlyMode) moveState.down = true; break;
-                case 'Tab': 
-                    e.preventDefault();
-                    isFlyMode = !isFlyMode;
-                    document.getElementById('toggleWalkFly').checked = isFlyMode;
-                    break;
-            }
-        };
-        const onKeyUp = (e) => {
-            switch (e.code) {
-                case 'KeyW': moveState.forward = false; break;
-                case 'KeyS': moveState.backward = false; break;
-                case 'KeyA': moveState.left = false; break;
-                case 'KeyD': moveState.right = false; break;
-                case 'Space': moveState.up = false; break;
-                case 'ShiftLeft': moveState.down = false; break;
-            }
-        };
-        document.addEventListener('keydown', onKeyDown);
-        document.addEventListener('keyup', onKeyUp);
-        document.getElementById('toggleWalkFly').addEventListener('change', (e) => { isFlyMode = e.target.checked; });
-
-        // 3. Modelle laden
-        let stlMesh = null;
-        new STLLoader().load(
-            'Kollision01.stl',
-            (geometry) => {
-                geometry.computeBoundingBox();
-                stlMesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ 
-                    color: 0x4da6ff, wireframe: true, transparent: true, opacity: 0.4 
-                }));
-                scene.add(stlMesh);
-                infoEl.innerText = 'STL geladen. Lade 3DGS...';
-            },
-            undefined,
-            (err) => { console.warn('STL nicht gefunden:', err); infoEl.innerText = 'STL nicht gefunden. Lade 3DGS...'; }
-        );
-
-        // Hinweis: Falls .sog fehlschlägt, bitte in .ply oder .splat umbenennen/konvertieren.
-        const splatUrl = 'example01.sog'; 
-        viewer.addSplatScene(splatUrl, {
-            showLoadingUI: true,
-            onProgress: (p) => { infoEl.innerText = `Lade 3DGS: ${Math.round(p * 100)}%`; },
-            onComplete: () => { infoEl.innerText = 'Bereit! Klicke ins Fenster für WASD-Steuerung.'; }
-        }).catch((e) => {
-            console.error(e);
-            infoEl.innerText = 'Fehler: Lade example01.ply statt .sog, oder prüfe den Pfad.';
-        });
-
-        // 4. UI Toggles
-        document.getElementById('toggleSplat').addEventListener('change', (e) => {
-            scene.traverse((child) => { if (child.isSplatMesh) child.visible = e.target.checked; });
-        });
-        document.getElementById('toggleMesh').addEventListener('change', (e) => {
-            if (stlMesh) stlMesh.visible = e.target.checked;
-        });
-
-        // 5. Kollisions- & Bewegungslogik (in den Viewer-Render-Loop injiziert)
-        const downRay = new THREE.Raycaster();
-        downRay.ray.direction.set(0, -1, 0);
-
-        viewer.registerRenderCallback((delta) => {
-            if (controls.isLocked) {
-                direction.z = Number(moveState.forward) - Number(moveState.backward);
-                direction.x = Number(moveState.right) - Number(moveState.left);
-                direction.y = Number(moveState.up) - Number(moveState.down);
-                direction.normalize();
-
-                velocity.x -= velocity.x * 10.0 * delta;
-                velocity.z -= velocity.z * 10.0 * delta;
-                velocity.y -= velocity.y * 10.0 * delta;
-
-                if (moveState.forward || moveState.backward) velocity.z -= direction.z * speed * 10.0 * delta;
-                if (moveState.left || moveState.right) velocity.x -= direction.x * speed * 10.0 * delta;
-                if (isFlyMode && (moveState.up || moveState.down)) velocity.y -= direction.y * speed * 10.0 * delta;
-
-                controls.moveRight(-velocity.x * delta);
-                controls.moveForward(-velocity.z * delta);
-                
-                if (isFlyMode) {
-                    camera.position.y += velocity.y * delta;
-                } else {
-                    // Einfache Bodenkollision gegen das STL-Mesh
-                    if (stlMesh) {
-                        downRay.ray.origin.copy(camera.position);
-                        const intersects = downRay.intersectObject(stlMesh);
-                        if (intersects.length > 0) {
-                            const groundHeight = intersects[0].point.y;
-                            if (camera.position.y < groundHeight + eyeHeight) {
-                                camera.position.y = groundHeight + eyeHeight;
-                                velocity.y = 0;
-                            }
-                        } else if (camera.position.y < eyeHeight) {
-                            camera.position.y = eyeHeight;
-                        }
-                    }
-                }
-            }
-        });
-
-        // Resize Handler
-        window.addEventListener('resize', () => {
-            viewer.resize(window.innerWidth, window.innerHeight);
-        });
-    </script>
+<canvas id="view"></canvas>
+<aside id="panel">
+  <label class="btn">PLY laden<input id="plyFile" type="file" accept=".ply" hidden></label>
+  <label class="btn">STL laden<input id="stlFile" type="file" accept=".stl" hidden></label>
+  <label><input id="showPly" type="checkbox" checked> Splat anzeigen</label>
+  <label><input id="showStl" type="checkbox" checked> Kollisionsnetz anzeigen</label>
+  <label><input id="collide" type="checkbox" checked> Kollision aktiv</label>
+  <label>Kameraradius <input id="radius" type="number" value="0.2" min="0.01" step="0.05"></label>
+  <button id="rotPly">Splat drehen (X 90°)</button>
+  <button id="rotStl">STL drehen (X 90°)</button>
+  <button id="reset">Ansicht zurücksetzen</button>
+  <small>Ziehen: umsehen · Rechtsziehen / 2 Finger: verschieben · Rad / Pinch: vor/zurück · WASD, Q/E: fliegen · Shift: schnell</small>
+  <output id="status">Datei wählen oder ins Fenster ziehen.</output>
+</aside>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

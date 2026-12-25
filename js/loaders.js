@@ -1,0 +1,66 @@
+import * as pc from 'playcanvas';
+
+export async function loadSplat(app, file) {
+  const header = await file.slice(0, 65536).text();
+  if (!/f_dc_0|packed_position/.test(header)) throw new Error('PLY enthält keine Gaussian Splats.');
+  const url = URL.createObjectURL(file);
+  const asset = new pc.Asset(file.name, 'gsplat', { url, filename: file.name });
+  try {
+    await new Promise((resolve, reject) => {
+      asset.once('load', resolve);
+      asset.once('error', reject);
+      app.assets.add(asset);
+      app.assets.load(asset);
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const entity = new pc.Entity(file.name);
+  entity.addComponent('gsplat', { asset });
+  app.root.addChild(entity);
+  return {
+    entity,
+    aabb: asset.resource.aabb,
+    destroy() { entity.destroy(); app.assets.remove(asset); asset.unload(); }
+  };
+}
+
+// Liefert die Eckpunkte als Float32Array (9 Werte pro Dreieck), binär oder ASCII
+function parseStl(buffer) {
+  const view = new DataView(buffer);
+  const count = buffer.byteLength >= 84 ? view.getUint32(80, true) : 0;
+  if (count && buffer.byteLength === 84 + count * 50) {
+    const out = new Float32Array(count * 9);
+    for (let t = 0; t < count; t++) {
+      for (let i = 0; i < 9; i++) out[t * 9 + i] = view.getFloat32(84 + t * 50 + 12 + i * 4, true);
+    }
+    return out;
+  }
+  const values = [];
+  for (const m of new TextDecoder().decode(buffer).matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) {
+    values.push(+m[1], +m[2], +m[3]);
+  }
+  if (!values.length || values.length % 9) throw new Error('STL ist ungültig oder leer.');
+  return new Float32Array(values);
+}
+
+export async function loadStl(app, file) {
+  const positions = parseStl(await file.arrayBuffer());
+  const mesh = new pc.Mesh(app.graphicsDevice);
+  mesh.setPositions(positions);
+  mesh.update(pc.PRIMITIVE_TRIANGLES);
+
+  const material = new pc.StandardMaterial();
+  material.useLighting = false;
+  material.diffuse = new pc.Color(0, 0, 0);
+  material.emissive = new pc.Color(0.2, 1, 0.55);
+  material.cull = pc.CULLFACE_NONE;
+  material.update();
+
+  const instance = new pc.MeshInstance(mesh, material);
+  instance.renderStyle = pc.RENDERSTYLE_WIREFRAME;
+  const entity = new pc.Entity(file.name);
+  entity.addComponent('render', { meshInstances: [instance] });
+  app.root.addChild(entity);
+  return { entity, positions, aabb: mesh.aabb, destroy() { entity.destroy(); material.destroy(); } };
+}
