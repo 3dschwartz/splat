@@ -10,10 +10,11 @@
 <body>
 <canvas id="view"></canvas>
 <aside id="panel">
-  <label class="btn">PLY laden<input id="plyFile" type="file" accept=".ply" hidden></label>
+  <label class="btn">PLY / SOG laden<input id="plyFile" type="file" accept=".ply,.sog" hidden></label>
   <label class="btn">STL laden<input id="stlFile" type="file" accept=".stl" hidden></label>
   <label><input id="showPly" type="checkbox" checked> Splat anzeigen</label>
   <label><input id="showStl" type="checkbox" checked> Kollisionsnetz anzeigen</label>
+  <label>Netz-Transparenz <span id="alphaValue">0</span> %<input id="alpha" type="range" min="0" max="100" step="5" value="0"></label>
   <label><input id="collide" type="checkbox" checked> Kollision aktiv</label>
   <label><input id="orbit" type="checkbox"> Orbit-Drehung</label>
   <label>Tempo <span id="speedValue">0.50</span>/s<input id="speed" type="range" min="-4" max="4" step="0.25" value="0"></label>
@@ -21,6 +22,12 @@
   <button id="rotPly">Splat drehen (X 90°)</button>
   <button id="rotStl">STL drehen (X 90°)</button>
   <button id="reset">Ansicht zurücksetzen</button>
+  <strong>Kamera-Waypoints</strong>
+  <button id="wpAdd">Punkt hinzufügen</button>
+  <ol id="wpList"></ol>
+  <button id="wpPlay">Fahrt abspielen</button>
+  <button id="wpExport">Waypoints speichern</button>
+  <label class="btn">Waypoints laden<input id="wpFile" type="file" accept=".json" hidden></label>
   <small>Ziehen: umsehen · Rechtsziehen / 2 Finger: verschieben · Rad / Pinch: vor/zurück · WASD, Q/E: fliegen · Shift: schnell · C: fein</small>
   <output id="status">Datei wählen oder ins Fenster ziehen.</output>
 </aside>

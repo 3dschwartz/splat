@@ -5,9 +5,10 @@
 | `index.html` | Oberfläche, Import-Map (PlayCanvas 2.24.4) | neuen Bedienelementen, Engine-Version |
 | `css/style.css` | Layout des Panels | Design |
 | `js/main.js` | App, Kamera, Datei-Handling, Schalter, Ausrichtung | Ablauf, UI-Logik |
-| `js/loaders.js` | PLY (3DGS) und STL laden | neuen Formaten |
+| `js/loaders.js` | PLY/SOG (3DGS) und STL laden | neuen Formaten |
 | `js/controls.js` | Maus, Touch, Tastatur | Navigation |
 | `js/collision.js` | Kamera-Kugel gegen STL-Dreiecke | Kollisionsverhalten |
+| `js/waypoints.js` | Kamera-Waypoints: Liste, Fahrt, JSON | Kamerafahrten |
 | `.nojekyll` | GitHub Pages ohne Jekyll | – |
 
 ## Datenfluss
@@ -18,6 +19,9 @@
 - Tempo-Regler gilt für WASD, Rad, Pinch und Verschieben; Shift ×3, C ×0,25.
 - Orbit-Schalter: Ziehen kreist um einen Punkt vor der Kamera (`controls.js` → `setOrbit`).
 - PLY und STL müssen im selben Koordinatensystem und Maßstab vorliegen; beide starten mit 180° um Z (SuperSplat-Konvention), Korrektur über die Dreh-Buttons.
+- `.sog` (SuperSplat) wird vom SOG-Parser der Engine gelesen und wie PLY ausgerichtet.
+- Das Netz liegt auf der UI-Ebene und wird immer über dem Splat gezeichnet; Transparenz-Regler 0–100 %.
+- Waypoints speichern Position und Blickrichtung in Weltkoordinaten; die Fahrt folgt einem Catmull-Rom-Spline, ignoriert die Kollision und endet bei eigener Eingabe. Sichern nur per JSON-Export.
 - Die Kollision ist unabhängig von der Sichtbarkeit (Schalter „Kollision aktiv“).
 - Der Kameraradius ist in Szeneneinheiten angegeben.
 

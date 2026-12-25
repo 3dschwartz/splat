@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import { loadSplat, loadStl } from './loaders.js';
 import { FlyControls } from './controls.js';
 import { Collider } from './collision.js';
+import { Waypoints } from './waypoints.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -27,6 +28,8 @@ let splat = null, stl = null, collider = null;
 let plyRot = 180, stlRot = 180; // 3DGS/COLMAP ist Y-nach-unten
 
 const status = text => { $('status').textContent = text; };
+const waypoints = new Waypoints(controls, $('wpList'), on => { $('wpPlay').textContent = on ? 'Fahrt stoppen' : 'Fahrt abspielen'; });
+const opacity = () => 1 - $('alpha').value / 100;
 const radius = () => Math.max(0.01, Number($('radius').value) || 0.2);
 
 function orient(entity, rotX) {
@@ -43,8 +46,9 @@ async function open(file) {
   const ext = file.name.split('.').pop().toLowerCase();
   status(`Lade ${file.name} …`);
   try {
-    if (ext === 'ply') {
+    if (ext === 'ply' || ext === 'sog') {
       const next = await loadSplat(app, file);
+      waypoints.stop();
       splat?.destroy();
       splat = next;
       orient(splat.entity, plyRot);
@@ -56,9 +60,12 @@ async function open(file) {
       stl = next;
       orient(stl.entity, stlRot);
       stl.entity.enabled = $('showStl').checked;
+      stl.setOpacity(opacity());
       rebuildCollider();
       if (!splat) controls.frame(stl);
-    } else throw new Error('Nur .ply und .stl werden unterstützt.');
+    } else if (ext === 'json') {
+      await waypoints.import(file);
+    } else throw new Error('Nur .ply, .sog, .stl und Waypoint-.json werden unterstützt.');
     status(`${file.name} geladen.`);
   } catch (e) {
     console.error(e);
@@ -66,7 +73,7 @@ async function open(file) {
   }
 }
 
-for (const id of ['plyFile', 'stlFile']) {
+for (const id of ['plyFile', 'stlFile', 'wpFile']) {
   $(id).onchange = e => { if (e.target.files[0]) open(e.target.files[0]); e.target.value = ''; };
 }
 addEventListener('dragover', e => e.preventDefault());
@@ -78,12 +85,25 @@ $('showPly').onchange = e => { if (splat) splat.entity.enabled = e.target.checke
 $('showStl').onchange = e => { if (stl) stl.entity.enabled = e.target.checked; };
 $('rotPly').onclick = () => { plyRot = (plyRot + 90) % 360; if (splat) orient(splat.entity, plyRot); };
 $('rotStl').onclick = () => { stlRot = (stlRot + 90) % 360; if (stl) { orient(stl.entity, stlRot); rebuildCollider(); } };
-$('reset').onclick = () => controls.reset();
+$('reset').onclick = () => { waypoints.stop(); controls.reset(); };
+$('alpha').oninput = e => { $('alphaValue').textContent = e.target.value; stl?.setOpacity(opacity()); };
+$('wpAdd').onclick = () => waypoints.add();
+$('wpPlay').onclick = () => {
+  if (waypoints.playing) waypoints.stop();
+  else if (!waypoints.play()) status('Für eine Fahrt mindestens 2 Punkte anlegen.');
+};
+$('wpExport').onclick = () => {
+  if (waypoints.points.length) waypoints.export();
+  else status('Noch keine Waypoints vorhanden.');
+};
 $('orbit').onchange = e => controls.setOrbit(e.target.checked);
 $('speed').oninput = e => {
   controls.speed = 0.5 * 2 ** e.target.value;
   $('speedValue').textContent = controls.speed.toFixed(2);
 };
 
-app.on('update', dt => controls.update(Math.min(dt, 0.1), $('collide').checked ? collider : null, radius()));
+app.on('update', dt => {
+  const step = Math.min(dt, 0.1);
+  if (!waypoints.update(step)) controls.update(step, $('collide').checked ? collider : null, radius());
+});
 app.start();

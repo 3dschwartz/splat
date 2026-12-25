@@ -1,10 +1,13 @@
 import * as pc from 'playcanvas';
 
 export async function loadSplat(app, file) {
-  const header = await file.slice(0, 65536).text();
-  if (!/f_dc_0|packed_position/.test(header)) throw new Error('PLY enthält keine Gaussian Splats.');
+  // .sog (SuperSplat) liest die Engine selbst; sie erkennt das Format an der Endung
+  if (/\.ply$/i.test(file.name)) {
+    const header = await file.slice(0, 65536).text();
+    if (!/f_dc_0|packed_position/.test(header)) throw new Error('PLY enthält keine Gaussian Splats.');
+  }
   const url = URL.createObjectURL(file);
-  const asset = new pc.Asset(file.name, 'gsplat', { url, filename: file.name });
+  const asset = new pc.Asset(file.name, 'gsplat', { url, filename: file.name.toLowerCase() });
   try {
     await new Promise((resolve, reject) => {
       asset.once('load', resolve);
@@ -55,12 +58,16 @@ export async function loadStl(app, file) {
   material.diffuse = new pc.Color(0, 0, 0);
   material.emissive = new pc.Color(0, 0.45, 0.22);
   material.cull = pc.CULLFACE_NONE;
+  material.blendType = pc.BLEND_NORMAL;
+  material.depthWrite = false;
   material.update();
 
   const instance = new pc.MeshInstance(mesh, material);
   instance.renderStyle = pc.RENDERSTYLE_WIREFRAME;
   const entity = new pc.Entity(file.name);
-  entity.addComponent('render', { meshInstances: [instance] });
+  // UI-Ebene: wird nach den Splats gezeichnet, damit die Transparenz stabil bleibt
+  entity.addComponent('render', { meshInstances: [instance], layers: [pc.LAYERID_UI] });
   app.root.addChild(entity);
-  return { entity, positions, aabb: mesh.aabb, destroy() { entity.destroy(); material.destroy(); } };
+  const setOpacity = value => { material.opacity = value; material.update(); };
+  return { entity, positions, aabb: mesh.aabb, setOpacity, destroy() { entity.destroy(); material.destroy(); } };
 }
