@@ -15,11 +15,13 @@
   <label><input id="showPly" type="checkbox" checked> Splat anzeigen</label>
   <label><input id="showStl" type="checkbox" checked> Kollisionsnetz anzeigen</label>
   <label><input id="collide" type="checkbox" checked> Kollision aktiv</label>
+  <label><input id="orbit" type="checkbox"> Orbit-Drehung</label>
+  <label>Tempo <span id="speedValue">0.50</span>/s<input id="speed" type="range" min="-4" max="4" step="0.25" value="0"></label>
   <label>Kameraradius <input id="radius" type="number" value="0.2" min="0.01" step="0.05"></label>
   <button id="rotPly">Splat drehen (X 90°)</button>
   <button id="rotStl">STL drehen (X 90°)</button>
   <button id="reset">Ansicht zurücksetzen</button>
-  <small>Ziehen: umsehen · Rechtsziehen / 2 Finger: verschieben · Rad / Pinch: vor/zurück · WASD, Q/E: fliegen · Shift: schnell</small>
+  <small>Ziehen: umsehen · Rechtsziehen / 2 Finger: verschieben · Rad / Pinch: vor/zurück · WASD, Q/E: fliegen · Shift: schnell · C: fein</small>
   <output id="status">Datei wählen oder ins Fenster ziehen.</output>
 </aside>
 <script type="module" src="js/main.js"></script>

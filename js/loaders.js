@@ -53,7 +53,7 @@ export async function loadStl(app, file) {
   const material = new pc.StandardMaterial();
   material.useLighting = false;
   material.diffuse = new pc.Color(0, 0, 0);
-  material.emissive = new pc.Color(0.2, 1, 0.55);
+  material.emissive = new pc.Color(0, 0.45, 0.22);
   material.cull = pc.CULLFACE_NONE;
   material.update();
 

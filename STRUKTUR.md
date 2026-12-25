@@ -14,6 +14,9 @@
 `main.open()` → `loaders` → Entity in der Szene → bei STL `new Collider()` in Weltkoordinaten → `controls.update()` nutzt den Collider pro Frame.
 
 ## Verhalten
+- Kamera startet im Ursprung mit 28 mm (Kleinbild, `main.js` → `lens`).
+- Tempo-Regler gilt für WASD, Rad, Pinch und Verschieben; Shift ×3, C ×0,25.
+- Orbit-Schalter: Ziehen kreist um einen Punkt vor der Kamera (`controls.js` → `setOrbit`).
 - PLY und STL müssen im selben Koordinatensystem und Maßstab vorliegen; beide starten mit 180° um Z (SuperSplat-Konvention), Korrektur über die Dreh-Buttons.
 - Die Kollision ist unabhängig von der Sichtbarkeit (Schalter „Kollision aktiv“).
 - Der Kameraradius ist in Szeneneinheiten angegeben.

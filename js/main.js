@@ -12,7 +12,14 @@ app.setCanvasResolution(pc.RESOLUTION_AUTO);
 addEventListener('resize', () => app.resizeCanvas());
 
 const camera = new pc.Entity('camera');
-camera.addComponent('camera', { clearColor: new pc.Color(0.066, 0.078, 0.094), nearClip: 0.01, farClip: 5000, fov: 65 });
+camera.addComponent('camera', { clearColor: new pc.Color(0.82, 0.82, 0.82), nearClip: 0.01, farClip: 5000 });
+// 28 mm Kleinbild: 36 mm Sensor auf der längeren Bildseite (wie Blender „Auto“)
+const lens = () => {
+  camera.camera.horizontalFov = canvas.clientWidth >= canvas.clientHeight;
+  camera.camera.fov = 2 * Math.atan(18 / 28) * pc.math.RAD_TO_DEG;
+};
+lens();
+addEventListener('resize', lens);
 app.root.addChild(camera);
 
 const controls = new FlyControls(canvas, camera);
@@ -72,6 +79,11 @@ $('showStl').onchange = e => { if (stl) stl.entity.enabled = e.target.checked; }
 $('rotPly').onclick = () => { plyRot = (plyRot + 90) % 360; if (splat) orient(splat.entity, plyRot); };
 $('rotStl').onclick = () => { stlRot = (stlRot + 90) % 360; if (stl) { orient(stl.entity, stlRot); rebuildCollider(); } };
 $('reset').onclick = () => controls.reset();
+$('orbit').onchange = e => controls.setOrbit(e.target.checked);
+$('speed').oninput = e => {
+  controls.speed = 0.5 * 2 ** e.target.value;
+  $('speedValue').textContent = controls.speed.toFixed(2);
+};
 
 app.on('update', dt => controls.update(Math.min(dt, 0.1), $('collide').checked ? collider : null, radius()));
 app.start();

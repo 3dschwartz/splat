@@ -6,11 +6,14 @@ export class FlyControls {
     this.keys = new Set();
     this.pointers = new Map();
     this.pending = new pc.Vec3(); // Verschiebung im Kameraraum
-    this.speed = 2;
-    this.home = { pos: new pc.Vec3(0, 0, 3), yaw: 0, pitch: 0 };
+    this.speed = 0.5; // Szeneneinheiten pro Sekunde
+    this.orbit = false;
+    this.orbitDist = 2;
+    this.center = new pc.Vec3();
+    this.home = { pos: new pc.Vec3(0, 0, 0), yaw: 0, pitch: 0 };
     this.reset();
 
-    addEventListener('keydown', e => { if (e.target.type !== 'number') this.keys.add(e.code); });
+    addEventListener('keydown', e => { if (e.target.type !== 'number' && !e.ctrlKey && !e.metaKey) this.keys.add(e.code); });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -24,7 +27,9 @@ export class FlyControls {
     canvas.addEventListener('pointermove', e => this.drag(e));
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
-      this.pending.z += Math.sign(e.deltaY) * this.speed * 0.15;
+      // eine Raststufe (ca. 100 px) = 1/10 Sekunde Flug; Touchpads anteilig
+      const notch = pc.math.clamp(e.deltaY * (e.deltaMode ? 33 : 1) / 100, -1, 1);
+      this.pending.z += notch * this.speed * 0.1 * this.factor();
     }, { passive: false });
   }
 
@@ -51,14 +56,23 @@ export class FlyControls {
     last.y = e.clientY;
   }
 
-  // Startpunkt vor die Bounding-Box setzen
+  factor() {
+    if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) return 3;
+    return this.keys.has('KeyC') ? 0.25 : 1;
+  }
+
+  // Start bleibt am Ursprung; die Box-Mitte dient nur als Orbit-Abstand
   frame({ entity, aabb: local }) {
     const box = new pc.BoundingBox();
     box.setFromTransformedAabb(local, entity.getWorldTransform());
-    const size = Math.max(box.halfExtents.length(), 0.5);
-    this.home = { pos: box.center.clone().add(new pc.Vec3(0, 0, size)), yaw: 0, pitch: 0 };
-    this.speed = size * 0.3;
+    this.center.copy(box.center);
     this.reset();
+  }
+
+  setOrbit(on) {
+    this.orbit = on;
+    const d = new pc.Vec3().sub2(this.center, this.camera.getPosition()).dot(this.camera.forward);
+    this.orbitDist = d > 0.5 ? d : 2;
   }
 
   reset() {
@@ -70,14 +84,17 @@ export class FlyControls {
   }
 
   update(dt, collider, radius) {
+    const before = this.camera.forward.clone();
     this.camera.setEulerAngles(this.pitch, this.yaw, 0);
     const k = c => (this.keys.has(c) ? 1 : 0);
     const move = new pc.Vec3(k('KeyD') - k('KeyA'), k('KeyE') - k('KeyQ'), k('KeyS') - k('KeyW'));
-    const fast = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 3 : 1;
-    move.mulScalar(this.speed * fast * dt).add(this.pending);
+    move.mulScalar(this.speed * this.factor() * dt).add(this.pending);
     this.pending.set(0, 0, 0);
-    if (!move.lengthSq()) return;
+    if (this.orbit) this.orbitDist = Math.max(0.1, this.orbitDist + move.z);
     this.camera.getRotation().transformVector(move, move);
+    // Orbit: Position so nachführen, dass der Drehpunkt vor der Kamera bleibt
+    if (this.orbit) move.add(before.sub(this.camera.forward).mulScalar(this.orbitDist));
+    if (!move.lengthSq()) return;
     const pos = this.camera.getPosition().clone();
     if (collider) collider.move(pos, move, radius);
     else pos.add(move);
