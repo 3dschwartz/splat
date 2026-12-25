@@ -3,6 +3,8 @@ import { loadSplat, loadStl } from './loaders.js';
 import { FlyControls } from './controls.js';
 import { Collider } from './collision.js';
 import { Waypoints } from './waypoints.js';
+import { Marker } from './marker.js';
+import { pickPoint } from './pick.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -31,6 +33,14 @@ const status = text => { $('status').textContent = text; };
 const waypoints = new Waypoints(controls, $('wpList'), on => { $('wpPlay').textContent = on ? 'Fahrt stoppen' : 'Fahrt abspielen'; });
 const opacity = () => 1 - $('alpha').value / 100;
 const radius = () => Math.max(0.01, Number($('radius').value) || 0.2);
+const pick = (x, y) => pickPoint(camera, canvas, splat, x, y);
+const marker = new Marker({ el: $('marker'), source: $('markerDrag'), clear: $('markerClear'), canvas, camera, controls, pick, status });
+controls.onDoubleClick = (x, y) => {
+  const point = pick(x, y);
+  if (!point) return;
+  waypoints.stop();
+  controls.flyTo(point, radius() * 1.5);
+};
 
 function orient(entity, rotX) {
   // Basis: 180° um Z (SuperSplat-Konvention), rotX als Zusatzkorrektur
@@ -49,11 +59,12 @@ async function open(file) {
     if (ext === 'ply' || ext === 'sog') {
       const next = await loadSplat(app, file);
       waypoints.stop();
+      marker.set(null);
       splat?.destroy();
       splat = next;
       orient(splat.entity, plyRot);
       splat.entity.enabled = $('showPly').checked;
-      controls.frame(splat);
+      controls.reset();
     } else if (ext === 'stl') {
       const next = await loadStl(app, file);
       stl?.destroy();
@@ -62,7 +73,7 @@ async function open(file) {
       stl.entity.enabled = $('showStl').checked;
       stl.setOpacity(opacity());
       rebuildCollider();
-      if (!splat) controls.frame(stl);
+      if (!splat) controls.reset();
     } else if (ext === 'json') {
       await waypoints.import(file);
     } else throw new Error('Nur .ply, .sog, .stl und Waypoint-.json werden unterstützt.');
@@ -83,7 +94,7 @@ addEventListener('drop', async e => {
 });
 $('showPly').onchange = e => { if (splat) splat.entity.enabled = e.target.checked; };
 $('showStl').onchange = e => { if (stl) stl.entity.enabled = e.target.checked; };
-$('rotPly').onclick = () => { plyRot = (plyRot + 90) % 360; if (splat) orient(splat.entity, plyRot); };
+$('rotPly').onclick = () => { marker.set(null); plyRot = (plyRot + 90) % 360; if (splat) orient(splat.entity, plyRot); };
 $('rotStl').onclick = () => { stlRot = (stlRot + 90) % 360; if (stl) { orient(stl.entity, stlRot); rebuildCollider(); } };
 $('reset').onclick = () => { waypoints.stop(); controls.reset(); };
 $('alpha').oninput = e => { $('alphaValue').textContent = e.target.value; stl?.setOpacity(opacity()); };
@@ -96,7 +107,6 @@ $('wpExport').onclick = () => {
   if (waypoints.points.length) waypoints.export();
   else status('Noch keine Waypoints vorhanden.');
 };
-$('orbit').onchange = e => controls.setOrbit(e.target.checked);
 $('speed').oninput = e => {
   controls.speed = 0.5 * 2 ** e.target.value;
   $('speedValue').textContent = controls.speed.toFixed(2);
@@ -105,5 +115,6 @@ $('speed').oninput = e => {
 app.on('update', dt => {
   const step = Math.min(dt, 0.1);
   if (!waypoints.update(step)) controls.update(step, $('collide').checked ? collider : null, radius());
+  marker.update();
 });
 app.start();

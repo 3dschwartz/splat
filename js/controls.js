@@ -7,9 +7,10 @@ export class FlyControls {
     this.pointers = new Map();
     this.pending = new pc.Vec3(); // Verschiebung im Kameraraum
     this.speed = 0.5; // Szeneneinheiten pro Sekunde
-    this.orbit = false;
-    this.orbitDist = 2;
-    this.center = new pc.Vec3();
+    this.pivot = null; // Drehpunkt (Marker) in Weltkoordinaten
+    this.flight = null; // laufende Fahrt zu einem Punkt
+    this.onDoubleClick = null; // (x, y) relativ zum Canvas
+    let down = null, tap = null;
     this.home = { pos: new pc.Vec3(0, 0, 0), yaw: 0, pitch: 0 };
     this.reset();
 
@@ -20,6 +21,16 @@ export class FlyControls {
     canvas.addEventListener('pointerdown', e => {
       canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      down = this.pointers.size === 1 && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+    });
+    // eigene Erkennung, damit Doppeltippen auf iOS genauso funktioniert
+    canvas.addEventListener('pointerup', e => {
+      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { tap = null; return; }
+      if (tap && e.timeStamp - tap.time < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 25) {
+        tap = null;
+        const r = canvas.getBoundingClientRect();
+        this.onDoubleClick?.(e.clientX - r.left, e.clientY - r.top);
+      } else tap = { x: e.clientX, y: e.clientY, time: e.timeStamp };
     });
     for (const type of ['pointerup', 'pointercancel']) {
       canvas.addEventListener(type, e => this.pointers.delete(e.pointerId));
@@ -61,18 +72,42 @@ export class FlyControls {
     return this.keys.has('KeyC') ? 0.25 : 1;
   }
 
-  // Start bleibt am Ursprung; die Box-Mitte dient nur als Orbit-Abstand
-  frame({ entity, aabb: local }) {
-    const box = new pc.BoundingBox();
-    box.setFromTransformedAabb(local, entity.getWorldTransform());
-    this.center.copy(box.center);
-    this.reset();
+  // Fahrt zum Punkt: dorthin schwenken und auf ein Viertel des Abstands heranfahren
+  flyTo(point, minDist) {
+    const from = this.camera.getPosition().clone();
+    const dir = new pc.Vec3().sub2(point, from);
+    const dist = dir.length();
+    if (dist < 1e-3) return;
+    dir.mulScalar(1 / dist);
+    const stop = Math.min(dist, Math.max(minDist, dist * 0.25));
+    const yaw = Math.atan2(-dir.x, -dir.z) * pc.math.RAD_TO_DEG;
+    this.flight = {
+      t: 0, from, to: point.clone().sub(dir.clone().mulScalar(stop)),
+      yaw: this.yaw, pitch: this.pitch,
+      dYaw: ((yaw - this.yaw) % 360 + 540) % 360 - 180,
+      dPitch: pc.math.clamp(Math.asin(dir.y) * pc.math.RAD_TO_DEG, -89, 89) - this.pitch,
+      last: [this.yaw, this.pitch]
+    };
   }
 
-  setOrbit(on) {
-    this.orbit = on;
-    const d = new pc.Vec3().sub2(this.center, this.camera.getPosition()).dot(this.camera.forward);
-    this.orbitDist = d > 0.5 ? d : 2;
+  // true, solange die Fahrt läuft; jede eigene Eingabe bricht sie ab
+  fly(dt) {
+    const f = this.flight;
+    if (!f) return false;
+    const moved = this.pending.lengthSq() > 0 || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE'].some(k => this.keys.has(k));
+    if (moved || this.yaw !== f.last[0] || this.pitch !== f.last[1]) {
+      this.flight = null;
+      return false;
+    }
+    f.t = Math.min(1, f.t + dt / 0.9);
+    const s = f.t * f.t * (3 - 2 * f.t);
+    this.yaw = f.yaw + f.dYaw * s;
+    this.pitch = f.pitch + f.dPitch * s;
+    f.last = [this.yaw, this.pitch];
+    this.camera.setPosition(new pc.Vec3().lerp(f.from, f.to, s));
+    this.camera.setEulerAngles(this.pitch, this.yaw, 0);
+    if (f.t === 1) this.flight = null;
+    return true;
   }
 
   reset() {
@@ -81,19 +116,31 @@ export class FlyControls {
     this.camera.setPosition(this.home.pos);
     this.camera.setEulerAngles(this.pitch, this.yaw, 0);
     this.pending.set(0, 0, 0);
+    this.flight = null;
   }
 
   update(dt, collider, radius) {
-    const before = this.camera.forward.clone();
+    if (this.fly(dt)) return;
+    const before = this.camera.getRotation().clone();
     this.camera.setEulerAngles(this.pitch, this.yaw, 0);
     const k = c => (this.keys.has(c) ? 1 : 0);
     const move = new pc.Vec3(k('KeyD') - k('KeyA'), k('KeyE') - k('KeyQ'), k('KeyS') - k('KeyW'));
     move.mulScalar(this.speed * this.factor() * dt).add(this.pending);
     this.pending.set(0, 0, 0);
-    if (this.orbit) this.orbitDist = Math.max(0.1, this.orbitDist + move.z);
+    const zoom = this.pivot ? move.z : 0;
+    if (this.pivot) move.z = 0;
     this.camera.getRotation().transformVector(move, move);
-    // Orbit: Position so nachführen, dass der Drehpunkt vor der Kamera bleibt
-    if (this.orbit) move.add(before.sub(this.camera.forward).mulScalar(this.orbitDist));
+    if (this.pivot) {
+      // Position mit der Blickrichtung um den Marker drehen: er bleibt an derselben Bildstelle
+      const pos = this.camera.getPosition();
+      const offset = new pc.Vec3().sub2(pos, this.pivot);
+      before.invert().transformVector(offset, offset);
+      this.camera.getRotation().transformVector(offset, offset);
+      const dist = offset.length();
+      // Vor/zurück läuft auf der Linie zum Marker
+      if (dist > 1e-6) offset.mulScalar(Math.max(0.05, dist + zoom) / dist);
+      move.add(offset.add(this.pivot).sub(pos));
+    }
     if (!move.lengthSq()) return;
     const pos = this.camera.getPosition().clone();
     if (collider) collider.move(pos, move, radius);

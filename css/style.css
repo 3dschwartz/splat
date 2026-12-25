@@ -10,3 +10,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 #wpList li button:first-child{flex:1}
 #panel>*{flex-shrink:0}
 small{color:#98a2ae}
+.draggable{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#marker{position:fixed;left:0;top:0;width:22px;height:22px;margin:-13px 0 0 -13px;border:2px solid #fff;border-radius:50%;background:radial-gradient(circle,#ff5a1f 0 5px,transparent 6px);box-shadow:0 0 0 2px #0008}
+#marker[hidden],#markerClear[hidden]{display:none}
+#marker.drag{pointer-events:none}

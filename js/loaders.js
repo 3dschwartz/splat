@@ -24,6 +24,7 @@ export async function loadSplat(app, file) {
   return {
     entity,
     aabb: asset.resource.aabb,
+    centers: () => asset.resource.centers,
     destroy() { entity.destroy(); app.assets.remove(asset); asset.unload(); }
   };
 }

@@ -22,6 +22,7 @@ export class Waypoints {
     c.yaw = yaw;
     c.pitch = pitch;
     c.pending.set(0, 0, 0);
+    c.flight = null;
     c.camera.setPosition(pos[0], pos[1], pos[2]);
     c.camera.setEulerAngles(pitch, yaw, 0);
     this.pos.copy(c.camera.getPosition());

@@ -6,7 +6,9 @@
 | `css/style.css` | Layout des Panels | Design |
 | `js/main.js` | App, Kamera, Datei-Handling, Schalter, Ausrichtung | Ablauf, UI-Logik |
 | `js/loaders.js` | PLY/SOG (3DGS) und STL laden | neuen Formaten |
-| `js/controls.js` | Maus, Touch, Tastatur | Navigation |
+| `js/controls.js` | Maus, Touch, Tastatur, Drehen um Marker, Fahrt zum Punkt | Navigation |
+| `js/marker.js` | Drehpunkt-Marker: Ziehen und Anzeige | Marker |
+| `js/pick.js` | Weltpunkt im Splat unter dem Zeiger | Treffergenauigkeit |
 | `js/collision.js` | Kamera-Kugel gegen STL-Dreiecke | Kollisionsverhalten |
 | `js/waypoints.js` | Kamera-Waypoints: Liste, Fahrt, JSON | Kamerafahrten |
 | `.nojekyll` | GitHub Pages ohne Jekyll | – |
@@ -17,7 +19,9 @@
 ## Verhalten
 - Kamera startet im Ursprung mit 28 mm (Kleinbild, `main.js` → `lens`).
 - Tempo-Regler gilt für WASD, Rad, Pinch und Verschieben; Shift ×3, C ×0,25.
-- Orbit-Schalter: Ziehen kreist um einen Punkt vor der Kamera (`controls.js` → `setOrbit`).
+- Marker aus dem Menü ins Splat ziehen: Ziehen dreht die Kamera um ihn, Rad/Pinch/W/S fahren auf ihn zu; Verschieben bleibt frei. Neues Splat oder „Splat drehen“ entfernt ihn.
+- Doppelklick/Doppeltipp fährt in 0,9 s auf ein Viertel des Abstands an den Punkt heran (ohne Kollision, mindestens 1,5 × Kameraradius); eigene Eingabe bricht ab.
+- Treffer werden aus den Splat-Mittelpunkten berechnet (`pick.js`), ohne Splat gibt es keine.
 - PLY und STL müssen im selben Koordinatensystem und Maßstab vorliegen; beide starten mit 180° um Z (SuperSplat-Konvention), Korrektur über die Dreh-Buttons.
 - `.sog` (SuperSplat) wird vom SOG-Parser der Engine gelesen und wie PLY ausgerichtet.
 - Das Netz liegt auf der UI-Ebene und wird immer über dem Splat gezeichnet; Transparenz-Regler 0–100 %.
