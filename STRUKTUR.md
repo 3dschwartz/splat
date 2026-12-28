@@ -10,6 +10,7 @@
 | `js/marker.js` | Drehpunkt-Marker: Ziehen und Anzeige | Marker |
 | `js/pick.js` | Weltpunkt im Splat unter dem Zeiger | Treffergenauigkeit |
 | `js/collision.js` | Kamera-Kugel gegen STL-Dreiecke | Kollisionsverhalten |
+| `js/voxels.js` | Voxel-Kollision aus Splat-Mittelpunkten, Kombination mit Netz | Voxel |
 | `js/waypoints.js` | Kamera-Waypoints: Liste, Fahrt, JSON | Kamerafahrten |
 | `js/vr.js` | VR-Start (Adressleiste), Kamera-Rig, Teleport | VR |
 | `.nojekyll` | GitHub Pages ohne Jekyll | – |
@@ -27,19 +28,20 @@
 - `.sog` (SuperSplat) wird vom SOG-Parser der Engine gelesen und wie PLY ausgerichtet.
 - Das Netz liegt auf der UI-Ebene und wird immer über dem Splat gezeichnet; Transparenz-Regler 0–100 %.
 - Waypoints speichern Position und Blickrichtung in Weltkoordinaten; die Fahrt folgt einem Catmull-Rom-Spline, ignoriert die Kollision und endet bei eigener Eingabe. Sichern nur per JSON-Export.
-- Die Kollision ist unabhängig von der Sichtbarkeit (Schalter „Kollision aktiv“).
+- Die Kollision ist unabhängig von der Sichtbarkeit (Schalter „Netz-Kollision aktiv“).
+- „Voxel-Kollision aktiv“ (Standard aus) arbeitet allein oder neben dem Netz; fest ist ein Voxel ab 4 Splat-Mittelpunkten (`voxels.js` → `MIN`).
 - Der Kameraradius ist in Szeneneinheiten angegeben.
 
 ## VR
 - `vr.js` bietet die Sitzung per `navigator.xr.offerSession` an („VR starten“ in der Adressleiste, z. B. Meta Quest Browser); ohne `offerSession` erscheint ein Knopf im Panel.
 - Dafür wird `app.xr._onStartOptionsReady` (interne Engine-Methode) überschrieben: nach einem Engine-Update prüfen.
-- Trigger/Pinch halten zielt, Loslassen teleportiert; grün = gültig. Mit „Kollision aktiv“ zählt das STL (nur annähernd waagrechte Flächen), ohne Treffer eine Ebene auf Bodenhöhe.
-- Netzflächen zählen nur bis 3 m Höhenunterschied als Boden; sonst gilt die Ebene auf Bodenhöhe.
-- Knüppel: links gehen (Blickrichtung, Tempo-Regler × 3), rechts seitlich 30°-Drehschritte, vor/zurück Höhe; Kollision wie am Desktop.
+- Trigger/Pinch halten zeigt einen Wurfbogen, Loslassen teleportiert. Trifft er Wand oder nichts, gilt der Boden darunter (aktive Kollision, sonst Ebene auf Bodenhöhe).
+- Netz-/Voxelflächen zählen nur bis 3 m Höhenunterschied als Boden.
+- Knüppel: links gehen (Blickrichtung, Tempo-Regler × 3), rechts seitlich 30°-Drehschritte, vor/zurück Höhe; Kollision wie am Desktop. Nach VR-Ende zeigt die Statuszeile, ob Knüppel erkannt wurden.
 - 1 Szeneneinheit = 1 m. Braucht HTTPS (GitHub Pages) oder `localhost`.
 
 ## Version
-Steht in `index.html` unten im Menü (aktuell 1.2.0); bei jeder Änderung hochzählen.
+Steht in `index.html` unten im Menü (aktuell 1.3.0); bei jeder Änderung hochzählen.
 
 ## Veröffentlichen
 1. Inhalt des Ordners in ein GitHub-Repo hochladen (`index.html` im Wurzelverzeichnis).

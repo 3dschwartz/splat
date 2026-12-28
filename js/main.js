@@ -2,6 +2,7 @@ import * as pc from 'playcanvas';
 import { loadSplat, loadStl } from './loaders.js';
 import { FlyControls } from './controls.js';
 import { Collider } from './collision.js';
+import { VoxelCollider, combine } from './voxels.js';
 import { Waypoints } from './waypoints.js';
 import { Marker } from './marker.js';
 import { pickPoint } from './pick.js';
@@ -53,6 +54,17 @@ function rebuildCollider() {
   collider = stl ? new Collider(stl.positions, stl.entity.getWorldTransform()) : null;
 }
 
+let voxels = null;
+function rebuildVoxels() {
+  voxels = null;
+  if (!splat || !$('voxel').checked) return;
+  const size = Math.max(0.03, Number($('voxelSize').value) || 0.15);
+  voxels = new VoxelCollider(splat.centers(), splat.entity.getWorldTransform(), size);
+  status(`${voxels.solid.size} Kollisions-Voxel erzeugt.`);
+}
+const activeCollider = () => combine([$('collide').checked && collider, voxels].filter(Boolean));
+$('voxel').onchange = $('voxelSize').onchange = rebuildVoxels;
+
 async function open(file) {
   const ext = file.name.split('.').pop().toLowerCase();
   status(`Lade ${file.name} …`);
@@ -79,6 +91,7 @@ async function open(file) {
       await waypoints.import(file);
     } else throw new Error('Nur .ply, .sog, .stl und Waypoint-.json werden unterstützt.');
     status(`${file.name} geladen.`);
+    if (ext === 'ply' || ext === 'sog') rebuildVoxels();
   } catch (e) {
     console.error(e);
     status(`Fehler: ${e.message ?? e}`);
@@ -95,7 +108,7 @@ addEventListener('drop', async e => {
 });
 $('showPly').onchange = e => { if (splat) splat.entity.enabled = e.target.checked; };
 $('showStl').onchange = e => { if (stl) stl.entity.enabled = e.target.checked; };
-$('rotPly').onclick = () => { marker.set(null); plyRot = (plyRot + 90) % 360; if (splat) orient(splat.entity, plyRot); };
+$('rotPly').onclick = () => { marker.set(null); plyRot = (plyRot + 90) % 360; if (splat) orient(splat.entity, plyRot); rebuildVoxels(); };
 $('rotStl').onclick = () => { stlRot = (stlRot + 90) % 360; if (stl) { orient(stl.entity, stlRot); rebuildCollider(); } };
 $('reset').onclick = () => { waypoints.stop(); controls.reset(); };
 $('alpha').oninput = e => { $('alphaValue').textContent = e.target.value; stl?.setOpacity(opacity()); };
@@ -113,12 +126,12 @@ $('speed').oninput = e => {
   $('speedValue').textContent = controls.speed.toFixed(2);
 };
 
-initVr({ app, camera, controls, waypoints, marker, button: $('vrStart'), status, getCollider: () => ($('collide').checked ? collider : null), getRadius: radius });
+initVr({ app, camera, controls, waypoints, marker, button: $('vrStart'), status, getCollider: activeCollider, getRadius: radius });
 
 app.on('update', dt => {
   if (app.xr?.active) return; // in VR steuert das Headset (vr.js)
   const step = Math.min(dt, 0.1);
-  if (!waypoints.update(step)) controls.update(step, $('collide').checked ? collider : null, radius());
+  if (!waypoints.update(step)) controls.update(step, activeCollider(), radius());
   marker.update();
 });
 app.start();

@@ -1,11 +1,11 @@
 import * as pc from 'playcanvas';
 
 const HEAD = 1.6; // angenommene Augenhöhe in Metern (1 Szeneneinheit = 1 m)
-const RANGE = 30; // maximale Teleport-Weite
+const SPEED = 9; // Wurfgeschwindigkeit des Teleport-Bogens (bestimmt die Weite)
 const STEP = 3; // Netzflächen zählen nur bis zu diesem Höhenunterschied als Boden
 const SNAP = 30; // Drehschritt in Grad
 const DEAD = 0.15; // Totzone der Knüppel
-const OK = new pc.Color(0.1, 0.9, 0.4), NO = new pc.Color(0.95, 0.2, 0.2);
+const OK = new pc.Color(0.1, 0.9, 0.4);
 
 // VR-Start über die Adressleiste (offerSession), Teleport mit dem Trigger, Fliegen mit den Knüppeln
 export function initVr({ app, camera, controls, waypoints, marker, button, status, getCollider, getRadius }) {
@@ -15,7 +15,7 @@ export function initVr({ app, camera, controls, waypoints, marker, button, statu
   camera.reparent(rig);
 
   const home = new pc.Vec3();
-  let place = false, aim = null, target = null, rigYaw = 0, turned = false;
+  let pads = 0, moved = false, place = false, aim = null, target = null, rigYaw = 0, turned = false;
 
   const start = () => app.xr.start(camera.camera, pc.XRTYPE_VR, pc.XRSPACE_LOCALFLOOR, {
     callback: e => { if (e) status(`VR-Fehler: ${e.message}`); }
@@ -46,10 +46,13 @@ export function initVr({ app, camera, controls, waypoints, marker, button, statu
     controls.keys.clear();
     home.copy(camera.getPosition());
     place = true;
+    pads = 0;
+    moved = false;
   });
 
   app.xr.on('end', () => {
     aim = target = null;
+    status(`VR beendet: ${pads} Controller mit Knüppeln, ${moved ? 'Ausschlag erkannt' : 'kein Ausschlag erkannt'}.`);
     // Desktop-Ansicht an der zuletzt erreichten Stelle fortsetzen
     const pos = camera.getPosition().clone();
     const f = camera.forward;
@@ -96,20 +99,28 @@ export function initVr({ app, camera, controls, waypoints, marker, button, statu
   function sticks(dt) {
     const move = new pc.Vec3();
     let turn = 0;
-    for (const source of app.xr.input.inputSources) {
+    let found = 0;
+    // direkt aus der WebXR-Sitzung lesen
+    for (const source of app.xr.session.inputSources) {
       const axes = source.gamepad?.axes;
-      if (!axes) continue;
-      // xr-standard: Knüppel auf Achse 2/3
-      const [x, y] = [axes[2] ?? axes[0], axes[3] ?? axes[1]].map(v => (Math.abs(v) > DEAD ? v : 0));
-      if (source.handedness === 'left') {
+      if (!axes?.length) continue;
+      found++;
+      // je nach Gerät liegt der Knüppel auf Achse 2/3 oder 0/1
+      const size = i => Math.hypot(axes[i] ?? 0, axes[i + 1] ?? 0);
+      const i = size(2) >= size(0) ? 2 : 0;
+      const [x, y] = [axes[i] ?? 0, axes[i + 1] ?? 0].map(v => (Math.abs(v) > DEAD ? v : 0));
+      if (x || y) moved = true;
+      if (source.handedness !== 'right') {
         const f = camera.forward, ahead = new pc.Vec3(f.x, 0, f.z).normalize();
         move.x += -ahead.z * x - ahead.x * y;
         move.z += ahead.x * x - ahead.z * y;
-      } else if (source.handedness === 'right') {
+      } else {
         if (Math.abs(x) > Math.abs(y)) turn = x;
         else move.y -= y;
       }
     }
+
+    pads = Math.max(pads, found);
 
     // ein Drehschritt pro Ausschlag, um den Kopf herum
     if (Math.abs(turn) < 0.3) turned = false;
@@ -134,25 +145,37 @@ export function initVr({ app, camera, controls, waypoints, marker, button, statu
     rig.setPosition(delta.add(rig.getPosition()));
   }
 
-  // Ziel: der nähere Treffer aus Kollisionsnetz und Ebene auf aktueller Bodenhöhe
+  // Wurfbogen: trifft er eine Wand oder nichts, wird von dort der Boden darunter gesucht
   function updateAim() {
-    const from = aim.getOrigin(), dir = aim.getDirection();
-    const floorY = rig.getPosition().y;
-    let hit = getCollider()?.raycast(from, dir, RANGE);
-    // weit entfernte Böden (z. B. Hüllquader als STL) nicht anspringen
-    if (hit?.floor && Math.abs(hit.point.y - floorY) > STEP) hit = null;
-    if (dir.y < -0.02) {
-      const t = (floorY - from.y) / dir.y;
-      const nearer = !hit || (!hit.floor && t < hit.point.distance(from));
-      if (t > 0 && t <= RANGE && nearer) hit = { point: dir.clone().mulScalar(t).add(from), floor: true };
+    const collider = getCollider(), floorY = rig.getPosition().y;
+    const p = aim.getOrigin().clone(), vel = aim.getDirection().clone().mulScalar(SPEED);
+    const usable = hit => hit?.floor && Math.abs(hit.point.y - floorY) <= STEP;
+    const drop = at => {
+      const hit = collider?.raycast(at, pc.Vec3.DOWN, STEP * 2);
+      return usable(hit) ? hit.point : new pc.Vec3(at.x, floorY, at.z);
+    };
+    const path = [p.clone()];
+    target = null;
+    for (let i = 0; i < 40 && !target; i++) {
+      const next = vel.clone().mulScalar(0.06).add(p);
+      vel.y -= 9.8 * 0.06;
+      const dir = next.clone().sub(p), len = dir.length();
+      dir.normalize();
+      const hit = collider?.raycast(p, dir, len);
+      if (usable(hit)) target = hit.point;
+      else if (hit) target = drop(dir.mulScalar(-0.3).add(hit.point));
+      else if (p.y >= floorY && next.y < floorY) {
+        // Boden tiefer als die aktuelle Höhe (Stufen): Bogen weiterlaufen lassen
+        if (!usable(collider?.raycast(next, pc.Vec3.DOWN, STEP))) target = new pc.Vec3().lerp(p, next, (p.y - floorY) / (p.y - next.y));
+      }
+      p.copy(next);
+      path.push(target ?? next);
     }
-    target = hit?.floor ? hit.point : null;
-    const end = hit?.point ?? dir.clone().mulScalar(3).add(from);
-    const color = target ? OK : NO;
-    app.drawLine(from, end, color, false);
-    if (!target) return;
+    if (!target) target = drop(p);
+    path.push(target);
+    for (let i = 1; i < path.length; i++) app.drawLine(path[i - 1], path[i], OK, false);
     const ring = i => new pc.Vec3(Math.cos(i / 24 * 2 * Math.PI) * 0.25, 0, Math.sin(i / 24 * 2 * Math.PI) * 0.25).add(target);
-    for (let i = 0; i < 24; i++) app.drawLine(ring(i), ring(i + 1), color, false);
+    for (let i = 0; i < 24; i++) app.drawLine(ring(i), ring(i + 1), OK, false);
   }
 
   app.on('update', dt => {

@@ -52,7 +52,11 @@ export class Collider {
     const p = this.p;
     const e1 = new pc.Vec3(), e2 = new pc.Vec3(), h = new pc.Vec3(), s = new pc.Vec3(), q = new pc.Vec3(), n = new pc.Vec3();
     let best = max, found = false;
+    const o = [origin.x, origin.y, origin.z], d3 = [dir.x, dir.y, dir.z];
+    const lo = o.map((c, a) => Math.min(c, c + d3[a] * max)), hi = o.map((c, a) => Math.max(c, c + d3[a] * max));
     for (let t = 0; t < p.length; t += 9) {
+      // Dreiecke außerhalb der Strahl-Box schnell überspringen
+      if ([0, 1, 2].some(a => Math.min(p[t + a], p[t + 3 + a], p[t + 6 + a]) > hi[a] || Math.max(p[t + a], p[t + 3 + a], p[t + 6 + a]) < lo[a])) continue;
       e1.set(p[t + 3] - p[t], p[t + 4] - p[t + 1], p[t + 5] - p[t + 2]);
       e2.set(p[t + 6] - p[t], p[t + 7] - p[t + 1], p[t + 8] - p[t + 2]);
       const det = e1.dot(h.cross(dir, e2));
