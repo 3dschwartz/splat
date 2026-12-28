@@ -34,7 +34,12 @@
 - `vr.js` bietet die Sitzung per `navigator.xr.offerSession` an („VR starten“ in der Adressleiste, z. B. Meta Quest Browser); ohne `offerSession` erscheint ein Knopf im Panel.
 - Dafür wird `app.xr._onStartOptionsReady` (interne Engine-Methode) überschrieben: nach einem Engine-Update prüfen.
 - Trigger/Pinch halten zielt, Loslassen teleportiert; grün = gültig. Mit „Kollision aktiv“ zählt das STL (nur annähernd waagrechte Flächen), ohne Treffer eine Ebene auf Bodenhöhe.
+- Netzflächen zählen nur bis 3 m Höhenunterschied als Boden; sonst gilt die Ebene auf Bodenhöhe.
+- Knüppel: links gehen (Blickrichtung, Tempo-Regler × 3), rechts seitlich 30°-Drehschritte, vor/zurück Höhe; Kollision wie am Desktop.
 - 1 Szeneneinheit = 1 m. Braucht HTTPS (GitHub Pages) oder `localhost`.
+
+## Version
+Steht in `index.html` unten im Menü (aktuell 1.2.0); bei jeder Änderung hochzählen.
 
 ## Veröffentlichen
 1. Inhalt des Ordners in ein GitHub-Repo hochladen (`index.html` im Wurzelverzeichnis).

@@ -113,7 +113,7 @@ $('speed').oninput = e => {
   $('speedValue').textContent = controls.speed.toFixed(2);
 };
 
-initVr({ app, camera, controls, waypoints, marker, button: $('vrStart'), status, getCollider: () => ($('collide').checked ? collider : null) });
+initVr({ app, camera, controls, waypoints, marker, button: $('vrStart'), status, getCollider: () => ($('collide').checked ? collider : null), getRadius: radius });
 
 app.on('update', dt => {
   if (app.xr?.active) return; // in VR steuert das Headset (vr.js)
