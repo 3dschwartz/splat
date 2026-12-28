@@ -11,6 +11,7 @@
 | `js/pick.js` | Weltpunkt im Splat unter dem Zeiger | Treffergenauigkeit |
 | `js/collision.js` | Kamera-Kugel gegen STL-Dreiecke | Kollisionsverhalten |
 | `js/waypoints.js` | Kamera-Waypoints: Liste, Fahrt, JSON | Kamerafahrten |
+| `js/vr.js` | VR-Start (Adressleiste), Kamera-Rig, Teleport | VR |
 | `.nojekyll` | GitHub Pages ohne Jekyll | – |
 
 ## Datenfluss
@@ -28,6 +29,12 @@
 - Waypoints speichern Position und Blickrichtung in Weltkoordinaten; die Fahrt folgt einem Catmull-Rom-Spline, ignoriert die Kollision und endet bei eigener Eingabe. Sichern nur per JSON-Export.
 - Die Kollision ist unabhängig von der Sichtbarkeit (Schalter „Kollision aktiv“).
 - Der Kameraradius ist in Szeneneinheiten angegeben.
+
+## VR
+- `vr.js` bietet die Sitzung per `navigator.xr.offerSession` an („VR starten“ in der Adressleiste, z. B. Meta Quest Browser); ohne `offerSession` erscheint ein Knopf im Panel.
+- Dafür wird `app.xr._onStartOptionsReady` (interne Engine-Methode) überschrieben: nach einem Engine-Update prüfen.
+- Trigger/Pinch halten zielt, Loslassen teleportiert; grün = gültig. Mit „Kollision aktiv“ zählt das STL (nur annähernd waagrechte Flächen), ohne Treffer eine Ebene auf Bodenhöhe.
+- 1 Szeneneinheit = 1 m. Braucht HTTPS (GitHub Pages) oder `localhost`.
 
 ## Veröffentlichen
 1. Inhalt des Ordners in ein GitHub-Repo hochladen (`index.html` im Wurzelverzeichnis).

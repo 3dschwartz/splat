@@ -5,6 +5,7 @@ import { Collider } from './collision.js';
 import { Waypoints } from './waypoints.js';
 import { Marker } from './marker.js';
 import { pickPoint } from './pick.js';
+import { initVr } from './vr.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -112,7 +113,10 @@ $('speed').oninput = e => {
   $('speedValue').textContent = controls.speed.toFixed(2);
 };
 
+initVr({ app, camera, controls, waypoints, marker, button: $('vrStart'), status, getCollider: () => ($('collide').checked ? collider : null) });
+
 app.on('update', dt => {
+  if (app.xr?.active) return; // in VR steuert das Headset (vr.js)
   const step = Math.min(dt, 0.1);
   if (!waypoints.update(step)) controls.update(step, $('collide').checked ? collider : null, radius());
   marker.update();

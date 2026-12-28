@@ -47,6 +47,32 @@ export class Collider {
     return pos;
   }
 
+  // Nächster Treffer eines Strahls (Möller–Trumbore); floor = annähernd waagrechte Fläche
+  raycast(origin, dir, max) {
+    const p = this.p;
+    const e1 = new pc.Vec3(), e2 = new pc.Vec3(), h = new pc.Vec3(), s = new pc.Vec3(), q = new pc.Vec3(), n = new pc.Vec3();
+    let best = max, found = false;
+    for (let t = 0; t < p.length; t += 9) {
+      e1.set(p[t + 3] - p[t], p[t + 4] - p[t + 1], p[t + 5] - p[t + 2]);
+      e2.set(p[t + 6] - p[t], p[t + 7] - p[t + 1], p[t + 8] - p[t + 2]);
+      const det = e1.dot(h.cross(dir, e2));
+      if (Math.abs(det) < 1e-9) continue;
+      s.set(origin.x - p[t], origin.y - p[t + 1], origin.z - p[t + 2]);
+      const u = s.dot(h) / det;
+      if (u < 0 || u > 1) continue;
+      const v = dir.dot(q.cross(s, e1)) / det;
+      if (v < 0 || u + v > 1) continue;
+      const d = e2.dot(q) / det;
+      if (d > 1e-4 && d < best) {
+        best = d;
+        found = true;
+        n.cross(e1, e2);
+      }
+    }
+    if (!found) return null;
+    return { point: dir.clone().mulScalar(best).add(origin), floor: Math.abs(n.normalize().y) > 0.7 };
+  }
+
   resolve(pos, r) {
     const near = new Set(this.large);
     const lo = [pos.x, pos.y, pos.z].map(c => this.cell(c - r));
